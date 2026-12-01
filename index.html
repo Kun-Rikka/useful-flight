@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#173050">
+  <title>航路集 · 机票组合搜索</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="airports-data.js"></script>
+  <script defer src="planner.js"></script>
+  <script defer src="sources.js"></script>
+  <script defer src="evidence.js"></script>
+  <script defer src="cards.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="topbar"><div class="shell top-inner">
+    <a class="brand" href="#top" aria-label="航路集首页"><span class="brand-icon" aria-hidden="true">↗</span>航路集</a>
+    <nav aria-label="主要功能"><a href="#results">行程比较</a><a href="#manage">报价与评价</a><button type="button" class="button-lite" id="jump-settings"><span aria-hidden="true">⚙</span> 联网设置</button></nav>
+  </div></header>
+  <main id="top">
+    <div class="shell workarea">
+      <section class="search-pane" aria-labelledby="main-title">
+        <div class="title-row">
+          <div><h1 id="main-title">机票组合搜索</h1><p>比较直飞、铁路接驳和分开出票。按段看费用、用时和舒适度。</p></div>
+          <button type="button" class="button-secondary example-button" id="demo"><span aria-hidden="true">↗</span> 南京 → 东京示例</button>
+        </div>
+        <div class="search-card">
+        <form id="search-form">
+          <div class="fields principal">
+            <label>出发城市<select name="origin" id="origin" required></select></label>
+            <button type="button" id="swap" class="swap" title="交换出发地和目的地" aria-label="交换出发地和目的地">⇄</button>
+            <label>到达城市<select name="destination" id="destination" required></select></label>
+            <label>出发日期<input name="date" id="date" type="date" required></label>
+            <label>日期弹性<select name="flexDays"><option value="0">当天</option><option value="1">前后 1 天</option><option value="2">前后 2 天</option><option value="3">前后 3 天</option></select></label>
+            <label>成人<select name="adults" id="adults"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+            <button class="button-primary" type="submit" id="submit-search"><span aria-hidden="true">⌕</span> 搜索组合</button>
+          </div>
+          <div class="choices"><label><input type="checkbox" name="allowRail" checked> 铁路接驳</label><label><input type="checkbox" name="allowSelf" checked> 分开出票</label><label><input type="checkbox" name="railNextDay"> 接驳后次日飞</label></div>
+          <details class="network" id="network"><summary><span>联网数据源</span><span id="source-state" class="source-state">查询入口可用</span></summary>
+            <p>Windows 版默认查 Kiwi.com 航班和携程铁路。可选填 SerpApi 密钥增加 Google Flights 报价和应用内评价搜索。</p>
+            <div class="connect"><label>SerpApi 密钥（可选）<input id="api-key" type="password" autocomplete="off" spellcheck="false" placeholder="密钥用于当前页面会话"></label><button id="save-key" type="button" class="button-secondary">应用密钥</button><a href="https://serpapi.com/google-flights-api" target="_blank" rel="noopener noreferrer">接口说明 ↗</a></div>
+            <p class="muted" id="network-note">候选行程也可通过订票网站核对。</p>
+          </details>
+        </form>
+        </div>
+      </section>
+      <section class="result-section" id="results" aria-labelledby="results-title">
+        <div class="section-heading"><h2 id="results-title">南京 <span>→</span> 东京</h2><div class="section-actions"><button class="button-secondary" type="button" id="compare-toggle">对比行程 <span id="compare-count">0</span></button><button class="button-secondary" type="button" id="bookmark-toggle" aria-pressed="false">我的收藏 <span id="bookmark-count">0</span></button></div></div>
+        <div class="toolbar"><div class="segments" id="modes" aria-label="排序方式"><button class="active" type="button" data-mode="cheap" aria-pressed="true">最低总价</button><button type="button" data-mode="balanced" aria-pressed="false">兼顾舒适</button><button type="button" data-mode="fast" aria-pressed="false">用时最短</button><button type="button" data-mode="custom" aria-pressed="false">自定偏好</button></div><div id="result-meta" class="muted" aria-live="polite"></div></div>
+        <div class="results-grid">
+          <aside class="filters" aria-label="筛选行程">
+            <form id="filter-form"><div class="filter-head"><h3>行程偏好</h3><button class="text-button" id="reset-filters" type="button">重置</button></div>
+              <div class="comfort-fields">
+                <label>火车舒适度<select name="railComfort"><option value="ignore">无所谓</option><option value="prefer">优先考虑</option><option value="require">只看 70 分及以上</option></select></label>
+                <label>飞机舒适度<select name="airComfort"><option value="ignore">无所谓</option><option value="prefer">优先考虑</option><option value="require">只看 70 分及以上</option></select></label>
+              </div>
+              <div class="presets" aria-label="常用行程偏好"><button type="button" class="button-secondary" data-preset="rail" aria-pressed="false">火车舒适优先</button><button type="button" class="button-secondary" data-preset="air" aria-pressed="false">飞机舒适优先</button></div>
+              <details class="advanced-filters"><summary>预算、行李及中转条件</summary><div class="advanced-fields">
+              <label>行程类型<select name="routeKind"><option value="all">全部组合</option><option value="rail">仅铁路接驳 + 航班</option><option value="air">仅航空出行</option><option value="split">含分开出票的航班</option></select></label><label>廉航<select name="lowCost" id="low-cost"><option value="prefer">同价优先廉航</option><option value="any">不限</option><option value="only">只看含廉航</option><option value="exclude">排除廉航</option></select></label>
+              <div class="filter-pair"><label>预算上限 ¥<input name="maxPrice" type="number" min="1" step="1" placeholder="不限"></label><label>最多耗时 小时<input name="maxHours" type="number" min="1" step="0.5" placeholder="不限"></label></div>
+              <label>最多航空中转<select name="maxStops"><option value="">不限</option><option value="0">0 次</option><option value="1">1 次</option><option value="2">2 次</option></select></label>
+              <label>铁路段车型<select name="trainType"><option value="all">不限</option><option>普速列车</option><option>高铁</option><option>动车</option><option>城际</option></select></label><label>火车席别<select name="railSeat"><option value="any">不限</option><option value="assigned">排除无座</option><option value="sleeper">铁路段只看卧铺</option></select></label><label>分票最短中转<select name="minSelfMinutes"><option value="180">3 小时</option><option value="240" selected>4 小时</option><option value="360">6 小时</option><option value="480">8 小时</option></select></label>
+              <label>托运行李及选座预算 ¥<input name="baggageFee" type="number" min="0" step="1" placeholder="全程所有成人合计"></label>
+              <label>其他开销 ¥<input name="extraCost" type="number" min="0" step="1" placeholder="酒店、接驳等合计"></label>
+              <div class="checks"><label><input name="checkedBags" type="checkbox"> 需要托运行李</label><label><input name="noOvernight" type="checkbox"> 排除过夜</label><label><input name="requireProtected" type="checkbox"> 仅直飞或已知联程保障</label><label><input name="allowUnknownFees" type="checkbox" checked> 显示费用待确认的行程</label></div>
+              </div></details>
+            </form>
+          </aside>
+          <div class="result-column"><div id="notice" class="notice" aria-live="polite"></div><div id="cards"></div><details class="candidates" id="candidates" open><summary>联网查价候选 <span id="candidate-count"></span></summary><div id="candidate-list"></div></details></div>
+        </div>
+      </section>
+      <section id="manage" class="management" aria-labelledby="manage-title"><div class="section-heading"><h2 id="manage-title">报价与评价</h2></div>
+        <details class="manage-panel" id="flight-panel"><summary>录入航班报价 <span id="flight-count"></span></summary><form id="flight-form" class="manage-form">
+          <p>可录入单段票价，或为同一笔联程报价录入两段航班。日期和时间填写当地时间，金额填所有同行成人合计。</p>
+          <div class="fields data-fields" id="leg-inputs"></div>
+          <label class="add-stop"><input id="through" type="checkbox"> 同一笔报价包含两段航班</label>
+          <div id="through-details" hidden><div class="fields data-fields" id="second-leg"></div><label class="add-stop"><input name="protected" type="checkbox"> 已向出票方确认联程保障</label></div>
+          <div class="fields data-fields"><label>航班报价 ¥<input name="price" type="number" min="0" step="0.01" required></label><label>托运行李<select name="bags"><option value="unknown">待确认</option><option value="yes">已含所需额度</option><option value="no">需另购或无需托运</option></select></label><label>报价网址<input name="source" type="url" placeholder="https://"></label><button class="button-primary" type="submit">保存航班</button></div>
+        </form><div id="recorded-flights" class="recorded"></div></details>
+        <details class="manage-panel" id="rail-panel"><summary>录入火车和到机场的接驳 <span id="rail-count"></span></summary><form id="rail-form" class="manage-form">
+          <p>在 12306 核对车次和席别后，填入车票以及从到达车站去机场的预计用时和费用。</p>
+          <div class="fields data-fields"><label>出发城市<select name="origin" required></select></label><label>接驳机场所在城市<select name="destination" required></select></label><label>接驳机场<select name="airport" required></select></label><label>出发车站<input name="originStation" maxlength="24" placeholder="可选"></label><label>到达车站<input name="destinationStation" maxlength="24" placeholder="可选"></label><label>火车出发时间<input type="datetime-local" name="departure" required></label><label>火车到达时间<input type="datetime-local" name="arrival" required></label><label>车次<input name="number" placeholder="如 K 开头" maxlength="10"></label><label>席别<select name="seat"><option>硬座</option><option>硬卧</option><option>软卧</option><option>二等座</option><option>一等座</option><option>商务座</option><option>二等卧</option><option>一等卧</option><option>无座</option><option>其他</option></select></label><label>车票总价 ¥<input type="number" name="price" min="0" step="0.01" required></label><label>车站到机场 分钟<input type="number" name="groundMinutes" min="0" required></label><label>车站到机场 ¥<input type="number" name="groundPrice" min="0" step="0.01" required></label><button class="button-primary" type="submit">保存铁路接驳</button></div>
+        </form><div id="recorded-rails" class="recorded"></div></details>
+        <details class="manage-panel" id="review-panel"><summary>查找及录入乘客评价 <span id="review-count"></span></summary><form id="review-search" class="manage-form">
+          <p>按航司、航班号和航线找乘客体验。填入你核对后的样本，舒适排序会参考匹配的评价。</p>
+          <div class="fields data-fields"><label>航司名称<input name="airline" placeholder="春秋航空" maxlength="70"></label><label>航司 IATA 代码<input name="carrier" placeholder="9C" maxlength="2"></label><label>航班号<input name="flight" placeholder="可留空" maxlength="12"></label><label>出发机场<input name="from" placeholder="NKG" maxlength="3"></label><label>到达机场<input name="to" placeholder="NRT" maxlength="3"></label><button class="button-primary" type="submit">搜索评价</button></div>
+        </form><div id="review-hits" class="recorded" aria-live="polite"></div><form id="review-form" class="manage-form">
+          <div class="fields data-fields"><label>综合分 满分 5<input type="number" name="rating" min="1" max="5" step="0.1" required></label><label>样本数<input type="number" name="count" min="1" max="10000" required></label><label>样本日期<input type="date" name="date" required></label><label>评价网址<input type="url" name="source" placeholder="https://" required></label><label>备注<input name="notes" placeholder="如座距、餐食或服务" maxlength="250"></label><button class="button-secondary" type="submit">保存评价</button></div>
+        </form><div id="recorded-reviews" class="recorded"></div></details>
+      </section>
+      <footer><a class="brand" href="#top"><span class="brand-icon" aria-hidden="true">↗</span>航路集</a><span>本地保存报价、评价及收藏</span><a href="#top">回到顶部 ↑</a></footer>
+    </div>
+  </main>
+  <dialog id="compare-dialog" aria-label="行程对比"></dialog>
+</body>
+</html>
