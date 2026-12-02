@@ -11,6 +11,7 @@
   <script defer src="sources.js"></script>
   <script defer src="evidence.js"></script>
   <script defer src="cards.js"></script>
+  <script defer src="connections.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -36,7 +37,7 @@
             <label>成人<select name="adults" id="adults"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
             <button class="button-primary" type="submit" id="submit-search"><span aria-hidden="true">⌕</span> 搜索组合</button>
           </div>
-          <div class="choices"><label><input type="checkbox" name="allowRail" checked> 铁路接驳</label><label><input type="checkbox" name="allowSelf" checked> 分开出票</label><label><input type="checkbox" name="railNextDay"> 接驳后次日飞</label></div>
+          <div class="choices"><label><input type="checkbox" name="allowRail" checked> 铁路接驳</label><label><input type="checkbox" name="allowSelf" checked> 分开出票</label><label><input type="checkbox" name="railNextDay"> 接驳后次日飞</label><label><input type="checkbox" name="lccSearch" checked> 加查廉航</label><label>廉航范围 <select name="carrierSet"><option value="">亚洲廉航组合</option><option value="9C,IJ">春秋 / 春秋日本</option><option value="MM,GK">乐桃 / 捷星日本</option><option value="7C,LJ,TW,BX,ZE,RS">韩国廉航</option><option value="UO">香港快运</option></select></label><label><input type="checkbox" name="holdBag"> 每人托运 1 件查价</label><label>优先中转 <select name="via"><option value="">不限</option><option value="HKG">香港</option><option value="ICN">首尔仁川</option></select></label></div>
           <details class="network" id="network"><summary><span>联网数据源</span><span id="source-state" class="source-state">查询入口可用</span></summary>
             <p>Windows 版默认查 Kiwi.com 航班和携程铁路。可选填 SerpApi 密钥增加 Google Flights 报价和应用内评价搜索。</p>
             <div class="connect"><label>SerpApi 密钥（可选）<input id="api-key" type="password" autocomplete="off" spellcheck="false" placeholder="密钥用于当前页面会话"></label><button id="save-key" type="button" class="button-secondary">应用密钥</button><a href="https://serpapi.com/google-flights-api" target="_blank" rel="noopener noreferrer">接口说明 ↗</a></div>
@@ -61,15 +62,16 @@
               <div class="filter-pair"><label>预算上限 ¥<input name="maxPrice" type="number" min="1" step="1" placeholder="不限"></label><label>最多耗时 小时<input name="maxHours" type="number" min="1" step="0.5" placeholder="不限"></label></div>
               <label>最多航空中转<select name="maxStops"><option value="">不限</option><option value="0">0 次</option><option value="1">1 次</option><option value="2">2 次</option></select></label>
               <label>铁路段车型<select name="trainType"><option value="all">不限</option><option>普速列车</option><option>高铁</option><option>动车</option><option>城际</option></select></label><label>火车席别<select name="railSeat"><option value="any">不限</option><option value="assigned">排除无座</option><option value="sleeper">铁路段只看卧铺</option></select></label><label>分票最短中转<select name="minSelfMinutes"><option value="180">3 小时</option><option value="240" selected>4 小时</option><option value="360">6 小时</option><option value="480">8 小时</option></select></label>
-              <label>托运行李及选座预算 ¥<input name="baggageFee" type="number" min="0" step="1" placeholder="全程所有成人合计"></label>
+              <label>分票最长中转<select name="maxSelfMinutes"><option value="720">12 小时</option><option value="1440">24 小时</option><option value="2160" selected>36 小时</option><option value="2880">48 小时</option></select></label><label>托运行李及选座预算 ¥<input name="baggageFee" type="number" min="0" step="1" placeholder="全程所有成人合计"></label>
               <label>其他开销 ¥<input name="extraCost" type="number" min="0" step="1" placeholder="酒店、接驳等合计"></label>
               <div class="checks"><label><input name="checkedBags" type="checkbox"> 需要托运行李</label><label><input name="noOvernight" type="checkbox"> 排除过夜</label><label><input name="requireProtected" type="checkbox"> 仅直飞或已知联程保障</label><label><input name="allowUnknownFees" type="checkbox" checked> 显示费用待确认的行程</label></div>
               </div></details>
             </form>
           </aside>
-          <div class="result-column"><div id="notice" class="notice" aria-live="polite"></div><div id="cards"></div><details class="candidates" id="candidates" open><summary>联网查价候选 <span id="candidate-count"></span></summary><div id="candidate-list"></div></details></div>
+          <div class="result-column"><div id="notice" class="notice" aria-live="polite"></div><div id="load-space" hidden aria-live="polite"><strong>正在比较行程</strong><span id="load-caption"></span><progress id="load-meter"></progress><div class="skeleton"></div></div><section id="gateways" class="gateway" hidden><h3>换个城市起飞，能省多少？</h3><label>对照总价（全体成人，元） <input id="base-fare" type="number" min="1" placeholder="填入携程等渠道的实付价"></label><div id="gate-list"></div></section><div id="cards"></div><details class="candidates" id="candidates" open><summary>联网查价候选 <span id="candidate-count"></span></summary><div id="candidate-list"></div></details></div>
         </div>
       </section>
+      <section id="sea-panel" class="management"></section>
       <section id="manage" class="management" aria-labelledby="manage-title"><div class="section-heading"><h2 id="manage-title">报价与评价</h2></div>
         <details class="manage-panel" id="flight-panel"><summary>录入航班报价 <span id="flight-count"></span></summary><form id="flight-form" class="manage-form">
           <p>可录入单段票价，或为同一笔联程报价录入两段航班。日期和时间填写当地时间，金额填所有同行成人合计。</p>
@@ -92,6 +94,7 @@
       <footer><a class="brand" href="#top"><span class="brand-icon" aria-hidden="true">↗</span>航路集</a><span>本地保存报价、评价及收藏</span><a href="#top">回到顶部 ↑</a></footer>
     </div>
   </main>
+  <dialog id="fare-dialog" aria-label="同班报价"></dialog>
   <dialog id="compare-dialog" aria-label="行程对比"></dialog>
 </body>
 </html>

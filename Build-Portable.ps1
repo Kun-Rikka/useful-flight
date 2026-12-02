@@ -17,7 +17,7 @@ $nodeZip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $NodeAr
 try {
     $zip = [IO.Compression.ZipFile]::Open($tempZip, [IO.Compression.ZipArchiveMode]::Create)
     try {
-        $files = 'Start.cmd','index.html','styles.css','airports-data.js','planner.js','sources.js','evidence.js','cards.js','app.js','server.js','README.md','DATA-SOURCES.md'
+        $files = 'Start.cmd','index.html','styles.css','airports-data.js','planner.js','sources.js','evidence.js','cards.js','connections.js','app.js','server.js','README.md','DATA-SOURCES.md'
         foreach ($name in $files) {
             $null = [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip,(Join-Path $repo $name),$name)
         }

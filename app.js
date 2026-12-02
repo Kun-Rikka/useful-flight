@@ -56,7 +56,7 @@ function getOptions() {
     origin: form.origin.value, destination: form.destination.value, date: form.date.value,
     flexDays: Number(form.flexDays.value), adults: Number(form.adults.value),
     allowRail: form.allowRail.checked, allowSelf: form.allowSelf.checked,
-    railNextDay: form.railNextDay.checked, maxRailCities: 4, maxHubs: 2, earliestDate: dayInChina(),
+    via: form.via.value, hubs: form.via.value ? [form.via.value] : undefined, lccSearch: form.lccSearch.checked, carrierSet: form.carrierSet.value, holdBag: form.holdBag.checked, railNextDay: form.railNextDay.checked, maxRailCities: 4, maxHubs: 2, earliestDate: dayInChina(),
   };
 }
 
@@ -65,8 +65,8 @@ function filters() {
   return {
     mode: state.mode, routeKind: form.routeKind.value, trainType: form.trainType.value, lowCost: form.lowCost.value, maxPrice: numberOf(form, 'maxPrice'),
     maxHours: numberOf(form, 'maxHours'), maxStops: numberOf(form, 'maxStops'),
-    minSelfMinutes: numberOf(form, 'minSelfMinutes'), baggageFee: numberOf(form, 'baggageFee'),
-    extraCost: numberOf(form, 'extraCost'), checkedBags: form.checkedBags.checked ? 1 : 0,
+    maxSelfMinutes: numberOf(form, 'maxSelfMinutes'), minSelfMinutes: numberOf(form, 'minSelfMinutes'), baggageFee: numberOf(form, 'baggageFee'),
+    extraCost: numberOf(form, 'extraCost'), checkedBags: form.checkedBags.checked || state.options.holdBag ? 1 : 0,
     noOvernight: form.noOvernight.checked, requireProtected: form.requireProtected.checked,
     allowUnknownFees: form.allowUnknownFees.checked, railSeat: form.railSeat.value,
     railComfort: form.railComfort.value, airComfort: form.airComfort.value,
@@ -88,6 +88,7 @@ function search(isDemo = false, lookup = false) {
   const queryIds = new Set(state.planSet.plans.flatMap((plan) => plan.queryIds));
   state.planSet.queries = state.planSet.queries.filter((query) => queryIds.has(query.id));
   state.offers = {};
+  Connections.reset();
   state.estimatedRail = {};
   state.done.clear();
   state.compared.clear();
@@ -117,11 +118,12 @@ function combine() {
 }
 
 function itineraryCard(item) {
-  return TripCards.render(item, {
+  const card = TripCards.render(item, {
     demo: state.demo && !state.savedOnly, mode: state.mode, adults: item.adults || state.options.adults,
     pinned: state.bookmarks.some(entry => entry.id === item.id), compared: state.compared.has(item.id),
     nameOf, flightLinks: F.flightLinks, airlineLinks: E.airlineLinks, safeUrl: E.sourceUrl,
   });
+  return state.demo || state.savedOnly ? card : card.replace('</article>', Connections.fareButtons(item) + '</article>');
 }
 
 function planTitle(plan) {
@@ -139,6 +141,7 @@ function candidateCard(plan, queries) {
 
 function render(rebuild = true) {
   if (rebuild) combine();
+  Connections.gateways();
   $('compare-count').textContent = state.compared.size;
   const all = state.itineraries.map((item) => ({ ...item, adults: state.options.adults }));
   const shown = state.savedOnly ? state.bookmarks : P.rank(all, filters());
@@ -186,12 +189,7 @@ function addRailEstimates(plan, rows) {
 }
 
 function starterPlans() {
-  const kinds = new Set();
-  return state.planSet.plans.filter(plan => {
-    if (kinds.has(plan.kind)) return false;
-    kinds.add(plan.kind);
-    return true;
-  });
+  return Connections.starter(state.planSet.plans, state.options.date);
 }
 
 async function live(scope = 'batch', selectedPlan) {
@@ -206,7 +204,9 @@ async function live(scope = 'batch', selectedPlan) {
   for (const plan of activePlans) {
     if (plan.railCity && (selectedPlan || scope === 'starter' || plan.queryIds.some(id => relevant.has(id))) && !state.done.has('rail:' + railKey(plan))) railPlans.set(railKey(plan), plan);
   }
-  const tasks = [...flightTasks.map(q => ({ q })), ...[...railPlans.values()].slice(0, 4).map(plan => ({ plan }))];
+  const lowTasks = provider === 'free' && state.options.lccSearch ? flightTasks.filter(q => !q.stops && !state.done.has('lcc:' + q.id)).map(q => ({ q, lcc: true })) : [];
+  const railTasks = [...railPlans.values()].filter(p => p.date <= P.shiftDate(dayInChina(), 14)).slice(0, 4);
+  const tasks = [...flightTasks.map(q => ({ q })), ...railTasks.map(plan => ({ plan })), ...lowTasks];
   if (!tasks.length) { say('这些候选已完成查询。可以更改日期后再搜，或打开报价来源复核。'); return; }
   const run = state.run;
   state.activeFetch = new AbortController();
@@ -214,19 +214,20 @@ async function live(scope = 'batch', selectedPlan) {
   state.busy = true;
   const errors = [];
   let cursor = 0, completed = 0, fares = 0, trains = 0;
+  const report = () => { Connections.loading(completed, tasks.length); say(progress()); };
   const progress = () => '已查询 ' + completed + ' / ' + tasks.length + ' 项 · 航班报价 ' + fares + ' 条 · 铁路席别 ' + trains + ' 项';
-  say(progress());
+  report();
   render(false);
   async function work() {
     while (cursor < tasks.length && !signal.aborted) {
-      const { q, plan } = tasks[cursor++];
+      const { q, plan, lcc } = tasks[cursor++];
       try {
         if (q) {
-          const rows = await F.searchFlights({ ...q, mode: provider, adults: state.options.adults, apiKey: provider === 'serpapi' ? state.key : undefined, signal });
+          const rows = await F.searchFlights({  ...q, mode: provider, via: q.stops ? '' : state.options.via, airlines: lcc ? (state.options.carrierSet || Connections.lcc) : undefined, holdBag: state.options.holdBag, adults: state.options.adults, apiKey: provider === 'serpapi' ? state.key : undefined, signal });
           if (run !== state.run || signal.aborted) return;
           state.offers[q.id] = [...(state.offers[q.id] || []), ...rows];
           fares += rows.length;
-          state.done.add(provider + ':' + q.id);
+          state.done.add((lcc ? 'lcc' : provider) + ':' + q.id);
         } else {
           const rows = await F.searchRail({ origin: nameOf(plan.origin), destination: nameOf(plan.railCity), date: plan.date, adults: state.options.adults, signal });
           if (run !== state.run || signal.aborted) return;
@@ -241,13 +242,14 @@ async function live(scope = 'batch', selectedPlan) {
         if (error.code === 'free_provider_limit' || error.code === 'bad_api_key') cursor = tasks.length;
       }
       completed++;
-      say(progress());
+      report();
       if (completed === 1 || completed % 4 === 0) render();
     }
   }
   await Promise.all([work(), work()]);
   if (run !== state.run || signal.aborted) return;
   state.busy = false;
+  $('load-space').hidden = true;
   say(progress() + (errors.length ? '。' + errors.length + ' 项查询失败，' + errors[0] : '。可展开购票入口核对余票。'), errors.length > 0);
   render();
 }
@@ -528,7 +530,7 @@ let filterTimer;
 $('filter-form').addEventListener('input', event => {
   const field = event.target.name;
   if (field === 'railComfort' || field === 'airComfort') applyMode('custom');
-  const reassemble = ['minSelfMinutes','checkedBags','baggageFee','extraCost'].includes(field);
+  const reassemble = ['minSelfMinutes','maxSelfMinutes','checkedBags','baggageFee','extraCost'].includes(field);
   state.resultsLimit = 12;
   clearTimeout(filterTimer);
   if (event.target.type === 'number') filterTimer = setTimeout(() => render(true), 140);

@@ -339,3 +339,15 @@ dialog th { background: #f3f7fe; color: #2f4d75; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
 }
+
+#load-space,.gateway{border:1px solid #c9d9ec;border-radius:14px;background:#f7faff;padding:16px 18px;margin:0 0 12px}
+#load-space{min-height:122px;position:relative;overflow:hidden;background:linear-gradient(120deg,#102e52,#174e72);color:white;border:0}
+#load-space strong{font-size:17px}#load-caption{display:block;font-size:13px;margin:6px 0 10px;color:#d2e7ff}
+#load-meter{height:6px;width:100%;accent-color:#8ad6ba}.skeleton{height:9px;width:40%;border-radius:4px;margin-top:9px;background:linear-gradient(90deg,#48738f,#a6c9dd,#48738f);background-size:200% 100%;animation:travel-load 1.5s linear infinite}
+@keyframes travel-load{to{background-position:-200% 0}}@media(prefers-reduced-motion:reduce){.skeleton{animation:none}}
+.gateway{background:white}.gateway h3{font-size:18px;margin:0 0 9px}.gateway label{font-size:12px;color:#465d74}.gateway input{width:175px;border:1px solid #bacbdc;border-radius:6px;padding:7px}
+.gate-row{display:grid;grid-template-columns:minmax(110px,1fr) minmax(100px,1fr) minmax(0,1fr);gap:10px;align-items:center;padding:10px 0;border-top:1px solid #e3ebf1;font-size:13px}
+.gate-row:first-child{margin-top:12px}.gate-row small,.sea-match small{display:block;color:#506579;font-size:12px;margin-top:4px}.gate-row strong{color:#17519c;font-size:18px}.gate-row span{color:#226653}
+.channel-links{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px}.sea-match{padding:14px 0;border-top:1px solid #d7e3ed;line-height:1.7}.sea-match b{font-size:15px}.choices select{max-width:130px;border:1px solid #d2deeb;border-radius:6px;padding:5px;background:white}
+#fare-dialog{width:min(720px,95vw);max-height:88vh;border:0;border-radius:14px;padding:23px;color:#193450;box-shadow:0 16px 60px #21375440}#fare-dialog::backdrop{background:#10274077}#fare-dialog header{display:flex;justify-content:space-between;align-items:center}#fare-dialog p{line-height:1.6;font-size:14px}
+@media(max-width:650px){.gate-row{grid-template-columns:1fr 1fr}.gate-row span{grid-column:1/-1}.choices{gap:8px}.gateway label{display:grid;gap:5px}}

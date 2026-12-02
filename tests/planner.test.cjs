@@ -64,3 +64,16 @@ test('Kiwi provider preserves queried party price, local times, and booking-site
   assert.equal(normalizeKiwiItinerary(offer,{...q,arrivalIds:['ICN']},''),null);
   assert.equal(normalizeKiwiItinerary({...offer,bookingUrl:'https://example.com/'},q,'').url,undefined);
 });
+
+test('separate fare connection spanning 20h45 honors configured maximum', () => {
+  const ps = planner.createPlans({origin:'NKG', destination:'TYO', date:'2027-04-03', allowRail:false, allowSelf:true, hubs:['HKG']});
+  const segments = [
+    {origin:'NKG', destination:'HKG', number:'HX221', carrier:'HX', departure:'2027-04-03 08:35', arrival:'2027-04-03 11:20'},
+    {origin:'HKG', destination:'NRT', number:'HX604', carrier:'HX', departure:'2027-04-04 08:05', arrival:'2027-04-04 13:55'}
+  ];
+  const quotes = planner.manualOffers(ps, segments.map(segment=>({segments:[segment],price:100,currency:'CNY'})));
+  const valid = planner.assemble(ps,quotes).find(item=>item.selfTransfer);
+  assert.equal(valid.duration,28*60+20);
+  assert.equal(valid.stages.find(s=>s.kind==='layover').duration,20*60+45);
+  assert.ok(!planner.assemble(ps,quotes,{maxSelfMinutes:1200}).some(item=>item.selfTransfer));
+});

@@ -269,7 +269,7 @@ function normalizeKiwiItinerary(itinerary, query, verifiedAt) {
 
 async function searchKiwi(query, signal) {
   const { origin, destination, date, adults, stops } = query;
-  const key = [origin, destination, date, adults, stops].join(":");
+  const key = [origin, destination, date, adults, stops, query.airlines, query.via, query.holdBag].join(":");
   const cached = kiwiFareCache.get(key);
   if (cached && Date.now() < cached.expires) return cached.offers;
   let results;
@@ -294,6 +294,9 @@ async function fetchKiwi(query, signal) {
     adults, currency: "CNY", cabinClass: "M", locale: "en", sort: "price",
     allow_self_transfer: false, allow_diff_airport_connection: false,
   };
+  if (query.airlines) args.select_airlines = query.airlines;
+  if (query.via) args.stopover_airports = query.via;
+  if (query.holdBag) args.adults_hold_bags = Array(adults).fill(1);
   if (stops > 0) args.max_sector_stopovers = stops - 1;
   const body = {
     jsonrpc: "2.0", id: 1, method: "tools/call",
@@ -332,7 +335,14 @@ async function searchFlights(body, signal) {
   const departureIds = cities[origin]?.airports ?? [origin];
   const arrivalIds = cities[destination]?.airports ?? [destination];
   const keyed = body.mode === "serpapi" || (body.mode !== "free" && (cleanText(body.apiKey, 160) || process.env.SERPAPI_API_KEY?.trim()));
-  if (!keyed) return searchKiwi({ origin, destination, date, adults, stops, departureIds, arrivalIds }, signal);
+  if (!keyed) {
+    const airlines = String(body.airlines || "").toUpperCase();
+    const via = String(body.via || "").toUpperCase();
+    if ((airlines && !/^[A-Z0-9]{2}(,[A-Z0-9]{2}){0,24}$/.test(airlines)) || (via && !IATA.test(via))) {
+      throw new QueryError(400, "invalid_filter", "请核对航司代码和中转机场。");
+    }
+    return searchKiwi({ origin, destination, date, adults, stops, departureIds, arrivalIds, airlines, via, holdBag: body.holdBag === true }, signal);
+  }
   const payload = await requestSerpApi({
     engine: "google_flights", departure_id: departureIds.join(","), arrival_id: arrivalIds.join(","), outbound_date: date,
     type: 2, travel_class: 1, currency: "CNY", hl: "en", gl: "us", adults, stops, sort_by: 2,

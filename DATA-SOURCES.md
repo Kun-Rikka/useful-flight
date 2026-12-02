@@ -12,3 +12,5 @@
 | [Node.js](https://nodejs.org/dist/v24.23.0/) | 便携发行包采用官方 Windows x64 二进制，完整许可证位于 runtime/LICENSE.txt。 |
 
 直线估算只用于比较计划行程的空间效率。各供应商搜索结果有限，未使用携程完整库存进行逐条对标。
+
+海运信息核验入口包括[仁川港国际客轮](https://www.icpa.or.kr/icferry/meng/content/view.do?contentKey=149&menuKey=868)、[威东航运](https://www.weidong.com/)和[中日轮渡客票系统](https://jzh.chinjif.com/tickets/ticketing/search)。班期、是否载客、港务费和登船手续以运营商确认为准。[铁路 12306 常规预售期说明](https://help.12306.cn/cms/answer/h5/001531826595438842083440b580b2e0)

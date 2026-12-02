@@ -458,7 +458,7 @@
 
   function assemble(planSet, flightsById, options = {}) {
     const minSelfMinutes = Math.max(0, amount(options.minSelfMinutes) ?? 240);
-    const maxSelfMinutes = Math.max(minSelfMinutes, amount(options.maxSelfMinutes) ?? 1200);
+    const maxSelfMinutes = Math.max(minSelfMinutes, amount(options.maxSelfMinutes) ?? 2160);
     const minRailMinutes = Math.max(0, amount(options.minRailMinutes) ?? 150);
     const railByRoute = new Map();
     for (const rail of options.railOptions || []) {
